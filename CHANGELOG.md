@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-02-28
+
+### Added
+
+- **Core API** — `get`, `set`, `unset`, `all` for basic environment variable access.
+- **Type-safe getters** — `get_int`, `get_float`, `get_bool`, `get_string_list` return a parsed value or a caller-supplied default.
+- **Decoder system** — composable `Decoder(a)` type with primitives (`string`, `int`, `float`, `bool`) and combinators (`map`, `then`, `validated`).
+- **Common decoders** — `int_range`, `float_range`, `url`, `port`, `non_empty_string`, `string_prefix`, `string_list`, `int_list`.
+- **Validated access** — `require`, `require_string`, `require_int`, `require_int_range`, `require_float`, `require_float_range`, `require_url`, `require_url_with_scheme`, `require_web_url`, `require_non_empty_string`, `require_string_prefix`, `require_string_list`, `require_int_list`, `require_bool`, `require_port`, `require_one_of`.
+- **`one_of` decoder** — composable decoder that accepts only values present in an allow-list, with a clear error message listing the valid options.
+- **Optional access** — `optional(name, decoder)` returns `Ok(None)` for missing variables and `Ok(Some(value))` for valid ones.
+- **.env file loading** — `load`, `load_from`, `load_from_string` parse and inject variables from `.env` files supporting comments, inline comments, blank lines, `export` prefix, and single/double-quoted values. By default existing environment variables are **not** overwritten; use `load_override`, `load_override_from`, or `load_from_string_override` to force overwrite. Double-quoted values support `\n`, `\t`, `\\`, and `\"` escape sequences.
+- **Structured errors** — `Error`, `LoadError`, `ParseError` types with `format_error`, `format_errors`, `format_load_error` for human-readable messages.
+- **Testing utilities** — `with_env`, `isolated`, `with_dotenv_content` in `envie/testing` guarantee environment restoration after each test; these helpers are panic-safe and restore the environment even if a test panics.
+- **Cross-platform** — full support for Erlang/OTP and JavaScript (Node.js, Deno where applicable) targets through platform-specific FFI.
+- **Zero runtime dependencies** — only `gleam_stdlib` is required at runtime. `gleeunit` is used as a development/test dependency.
+
+### Fixed
+
+- **Deduplicated boolean parsing** — the internal `parse_bool` helper in the main module was identical to `decode.bool()`. Removed the duplicate and `get_bool` now delegates to the canonical decoder, ensuring a single source of truth for accepted boolean representations.
+
+### Changed
+
+- Nothing in the public API surface has been removed or renamed. All additions are backwards-compatible.
+
