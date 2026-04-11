@@ -6,15 +6,22 @@
 
 # envie
 
-Type-safe environment variables for Gleam.
-Zero external dependencies, cross-platform (Erlang + JavaScript).
-
 > Why the name? `envy` was already taken on Hex, so we went with `envie`. 
 > Because you shouldn't be jealous of other languages' config loaders — you should just *desire* (French: *envie*) a better one. Plus, it makes your environment variables feel 20% more sophisticated. 🥐
 
-envie gets out of your way: import it, call `get(...)`, and you're done.
-When you need more typed parsing, validation, `.env` loading, test isolation,
-it's all there without changing the core workflow.
+Type-safe environment configuration for Gleam.
+Cross-platform and zero runtime dependencies.
+
+envie is simple at first, and scales cleanly as your application grows.
+From single variables to fully structured configuration.
+
+## What envie helps you do
+
+- read and write env vars without ceremony
+- parse values into real types
+- keep configuration explicit and predictable
+- scale from simple defaults to structured config
+- inspect what actually happened at runtime
 
 ## Quick start
 
@@ -46,9 +53,7 @@ let all = envie.all()       // -> Dict(String, String)
 
 ## Type-safe getters
 
-Parse common types without boilerplate.
-When the variable is missing or the value cannot be parsed,
-you get the default back.
+Parse common types with defaults.
 
 ```gleam
 let port    = envie.get_int("PORT", 3000)
@@ -57,36 +62,29 @@ let debug   = envie.get_bool("DEBUG", False)
 let origins = envie.get_string_list("ORIGINS", separator: ",", default: [])
 ```
 
-Boolean parsing accepts (case-insensitive):
-
-| Truthy         | Falsy          |
-|----------------|----------------|
-| `true` `yes` `1` `on` | `false` `no` `0` `off` |
+Boolean parsing accepts:
+- `true`, `yes`, `1`, `on`
+- `false`, `no`, `0`, `off`
 
 ## Validated access
 
-When a missing or malformed variable should be a hard error,
-use `require_*`. Every function returns `Result(value, Error)`
-with a structured error you can format for logs.
-
-No extra imports — just `envie`:
+Use `require_*` when missing or invalid values should fail.
 
 ```gleam
 import envie
 
-let assert Ok(key)    = envie.require_string("API_KEY")
-let assert Ok(port)   = envie.require_port("PORT") // 1–65 535
-let assert Ok(url)    = envie.require_web_url("DATABASE_URL") // requires http/https
-let assert Ok(name)   = envie.require_non_empty_string("APP_NAME")
-let assert Ok(on)     = envie.require_bool("DEBUG")
-let assert Ok(ratio)  = envie.require_float_range("RATIO", min: 0.0, max: 1.0)
-let assert Ok(env)    = envie.require_one_of("APP_ENV", ["development", "staging", "production"])
+let assert Ok(key)  = envie.require_string("API_KEY")
+let assert Ok(port) = envie.require_port("PORT")
+let assert Ok(url)  = envie.require_web_url("DATABASE_URL")
+let assert Ok(name) = envie.require_non_empty_string("APP_NAME")
+let assert Ok(on)   = envie.require_bool("DEBUG")
+let assert Ok(ratio) = envie.require_float_range("RATIO", min: 0.0, max: 1.0)
+let assert Ok(env)  = envie.require_one_of("APP_ENV", ["development", "staging", "production"])
 ```
 
 ## Custom validation
 
-If none of the built-in `require_*` functions covers your case,
-import `envie/decode` and compose a custom decoder:
+Compose a decoder with `envie/decode` when built-in checks are not enough.
 
 ```gleam
 import envie
@@ -105,8 +103,6 @@ let secret_decoder =
 let assert Ok(secret) = envie.require("JWT_SECRET", secret_decoder)
 ```
 
-This is the only scenario where you need `envie/decode`.
-
 ## Optional variables
 
 ```gleam
@@ -116,18 +112,15 @@ let assert Ok(maybe_port) = envie.optional("METRICS_PORT", decode.int())
 
 ## `.env` file loading
 
-Supports comments (`#`), inline comments (`PORT=8080 # default`),
-blank lines, `export` prefix, and single/double-quoted values.
-
-By default, existing environment variables are **not** overwritten.
-Use `load_override` / `load_override_from` when `.env` values should win.
+Load `.env` files with comments, quoted values, and `export` prefixes.
+By default, existing environment values are preserved.
+Use `load_override` / `load_override_from` to overwrite.
 
 ```gleam
-let assert Ok(Nil) = envie.load()                          // .env in cwd
-let assert Ok(Nil) = envie.load_from("config/.env.local")  // custom path
-let assert Ok(Nil) = envie.load_from_string("PORT=8080")   // from string
+let assert Ok(Nil) = envie.load()
+let assert Ok(Nil) = envie.load_from("config/.env.local")
+let assert Ok(Nil) = envie.load_from_string("PORT=8080")
 
-// Force overwrite
 let assert Ok(Nil) = envie.load_override()
 ```
 
@@ -142,6 +135,78 @@ DEBUG=true
 export API_KEY="sk-1234567890"
 DB_PASSWORD='hunter2'
 ```
+
+## When you need more than defaults
+
+As your app grows, configuration tends to spread across modules and become harder to validate and reason about.
+
+`envie/schema` keeps everything in one place.
+
+```gleam
+import envie/schema
+import envie/decode
+
+pub type Config {
+  Config(
+    port: Int,
+    debug: Bool,
+  )
+}
+
+let config_schema =
+  schema.build2(
+    schema.field("PORT", decode.int())
+    |> schema.default(3000),
+
+    schema.field("DEBUG", decode.bool())
+    |> schema.default(False),
+
+    Config,
+  )
+
+let assert Ok(config) = schema.load(config_schema)
+```
+
+This gives you:
+- one place for config declarations
+- typed parsing and validation
+- explicit defaults and optional values
+
+## Multiple environments
+
+For more complex setups (multiple environments, overrides, deployments), you can load multiple `.env` files with explicit priority.
+
+```gleam
+import envie/dotenv
+
+let assert Ok(Nil) =
+  dotenv.load([
+    dotenv.override(".env"),
+    dotenv.optional(".env.local"),
+    dotenv.required(".env.production"),
+  ])
+```
+
+- `override` overwrites existing values
+- `optional` is ignored if missing
+- `required` fails if missing
+
+## Debugging configuration
+
+When configuration becomes non-trivial, it’s often unclear:
+- which values were actually read
+- which defaults were applied
+- where a failure happened
+
+`envie/inspect` lets you trace configuration loading:
+
+```gleam
+import envie/inspect
+
+let trace = inspect.load_with_trace(config_schema)
+```
+
+This is especially useful in debugging production issues or validating deployments.
 
 ## Testing utilities
 
