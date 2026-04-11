@@ -1,6 +1,4 @@
-/// Structured error types and formatters for `envie`.
-///
-/// Errors include context useful for logging and user-friendly messages.
+/// Error types and formatters for `envie`.
 import gleam/int
 import gleam/list
 import gleam/string

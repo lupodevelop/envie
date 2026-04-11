@@ -1,7 +1,6 @@
-/// Test helpers for managing environment variables in tests.
+/// Test helpers for managing environment variables.
 ///
-/// Helpers restore the original environment after the test runs (panic-safe).
-/// They are not thread-safe: avoid running such tests in parallel with others that touch env vars.
+/// Restore environment state after the test runs.
 import envie
 import gleam/dict.{type Dict}
 import gleam/list
@@ -39,6 +38,16 @@ pub fn isolated(test_fn: fn() -> a) -> a {
   |> list.each(envie.unset)
 
   let result = rescue(test_fn)
+
+  let current_env = envie.all()
+  dict.to_list(current_env)
+  |> list.each(fn(pair) {
+    let #(key, _) = pair
+    case dict.get(original_env, key) {
+      Ok(_) -> Nil
+      Error(_) -> envie.unset(key)
+    }
+  })
 
   dict.to_list(original_env)
   |> list.each(fn(pair) {

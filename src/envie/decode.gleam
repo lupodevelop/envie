@@ -1,8 +1,6 @@
-/// Composable decoders for environment variable values.
+/// Composable decoders for environment variables.
 ///
-/// A `Decoder(a)` turns a `String` into `Result(a, String)`. Use primitives
-/// (`string`, `int`, `bool`, …) and combinators (`map`, `then`, `validated`) to
-/// build validations without extra dependencies.
+/// A `Decoder(a)` turns a `String` into `Result(a, String)`.
 import gleam/float
 import gleam/int
 import gleam/list

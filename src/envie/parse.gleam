@@ -1,7 +1,6 @@
 /// Minimal `.env` parser.
 ///
-/// Supports comments (`#`), blank lines, `export` prefix, quoted values,
-/// and inline comments. Returns all parse errors together for easier reporting.
+/// Parses comments, blank lines, `export`, quoted values, and inline comments.
 import envie/error
 import gleam/list
 import gleam/option.{type Option, None, Some}

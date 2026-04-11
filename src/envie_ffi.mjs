@@ -1,4 +1,9 @@
 import { Ok, Error, toList } from "./gleam.mjs";
+import { createRequire } from "module";
+
+const requireFn = typeof require !== "undefined"
+  ? require
+  : createRequire(import.meta.url);
 
 const getEnv = () => {
   if (globalThis.process?.env) return globalThis.process.env;
@@ -44,7 +49,7 @@ export function read_file(path) {
   // This trick allows us to use require in many bundlers/Node
   // If we're truly in a browser, this will just fail into the catch.
   try {
-    const fs = typeof require !== "undefined" ? require("fs") : null;
+    const fs = typeof require !== "undefined" ? require("fs") : requireFn("fs");
     if (fs?.readFileSync) {
       return new Ok(fs.readFileSync(path, "utf8"));
     }

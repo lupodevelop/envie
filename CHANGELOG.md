@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-04-11
+
+### Added
+
+- **Schema support** — new `envie/schema` module with typed config definitions, `field`, `default`, `optional`, `secret`, `build1`, `build2`, `build3`, `load`, and schema metadata inspection.
+- **Advanced dotenv loading** — new `envie/dotenv` module with `override`, `optional`, and `required` file sources, plus `load`, `load_schema`, and `load_schema_from` for predictable multi-file loading.
+- **Inspection tooling** — new `envie/inspect` module with `snapshot` and `load_with_trace` to trace schema field loading, defaults, secrets, and validation errors.
+
+### Fixed
+
+- **JavaScript target** — improved Node.js ESM support in `envie_ffi.mjs` so `.env` file loading works correctly in JS tests.
+
+### Changed
+
+- Nothing removed or renamed from the public API surface. All additions are backwards-compatible.
+
 ## [1.0.0] - 2026-02-28
 
 ### Added
