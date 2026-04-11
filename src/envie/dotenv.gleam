@@ -1,14 +1,13 @@
 /// Minimal `.env` loader for `envie`.
 ///
 /// Supports optional, required, and override file loading.
-
 import envie
 import envie/error
 import envie/parse
-import envie/schema as schema
+import envie/schema
+import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
-import gleam/list
 
 pub type DotenvSource {
   Override(path: String)
@@ -28,11 +27,15 @@ pub fn required(path: String) -> DotenvSource {
   Required(path)
 }
 
-pub fn parse(content: String) -> Result(List(#(String, String)), List(error.ParseError)) {
+pub fn parse(
+  content: String,
+) -> Result(List(#(String, String)), List(error.ParseError)) {
   parse.parse_dotenv(content)
 }
 
-pub fn parse_file(path: String) -> Result(List(#(String, String)), error.LoadError) {
+pub fn parse_file(
+  path: String,
+) -> Result(List(#(String, String)), error.LoadError) {
   case do_read_file(path) {
     Ok(content) ->
       case parse.parse_dotenv(content) {
@@ -78,10 +81,11 @@ pub fn load_schema_from(
 
 // -- internal helpers -------------------------------------------------------
 
-fn vars_from_source(source: DotenvSource) -> Result(List(#(String, String)), error.LoadError) {
+fn vars_from_source(
+  source: DotenvSource,
+) -> Result(List(#(String, String)), error.LoadError) {
   case source {
-    Override(path) ->
-      parse_file(path)
+    Override(path) -> parse_file(path)
     Optional(path) ->
       case do_read_file(path) {
         Ok(content) ->
@@ -91,12 +95,13 @@ fn vars_from_source(source: DotenvSource) -> Result(List(#(String, String)), err
           }
         Error(_) -> Ok([])
       }
-    Required(path) ->
-      parse_file(path)
+    Required(path) -> parse_file(path)
   }
 }
 
-fn vars_from_sources(sources: List(DotenvSource)) -> Result(List(#(String, String)), error.LoadError) {
+fn vars_from_sources(
+  sources: List(DotenvSource),
+) -> Result(List(#(String, String)), error.LoadError) {
   case sources {
     [] -> Ok([])
     [source, ..rest] ->
@@ -121,7 +126,10 @@ fn append_vars(
   }
 }
 
-fn with_temp_env(a: List(#(String, String)), f: fn() -> Result(b, LoadSchemaError)) -> Result(b, LoadSchemaError) {
+fn with_temp_env(
+  a: List(#(String, String)),
+  f: fn() -> Result(b, LoadSchemaError),
+) -> Result(b, LoadSchemaError) {
   let original = save_env(a)
   set_env(a)
   let result = f()

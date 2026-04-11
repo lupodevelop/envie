@@ -2,8 +2,8 @@ import envie/decode
 import envie/inspect
 import envie/schema
 import envie/testing
-import gleeunit/should
 import gleam/option.{None, Some}
+import gleeunit/should
 
 pub type Config {
   Config(port: Int, debug: Bool)
@@ -35,13 +35,12 @@ pub fn optional_field_test() {
 
 pub fn aggregate_config_test() {
   testing.with_env([#("PORT", "8080"), #("DEBUG", "true")], fn() {
-    let config_schema = schema.build2(
-      schema.default(schema.field("PORT", decode.int()), 3000),
-      schema.default(schema.field("DEBUG", decode.bool()), False),
-      fn(port, debug) {
-        Config(port, debug)
-      },
-    )
+    let config_schema =
+      schema.build2(
+        schema.default(schema.field("PORT", decode.int()), 3000),
+        schema.default(schema.field("DEBUG", decode.bool()), False),
+        fn(port, debug) { Config(port, debug) },
+      )
 
     let assert Ok(config) = schema.load(config_schema)
     config.port |> should.equal(8080)
@@ -82,11 +81,10 @@ pub fn schema_fields_metadata_test() {
     let field = schema.default(schema.field("PORT", decode.int()), 3000)
     let config_schema = schema.build1(field)
 
-    let field_meta: schema.FieldMeta = 
-      case schema.fields(config_schema) {
-        [field, ..] -> field
-        _ -> panic as "expected exactly one field"
-      }
+    let field_meta: schema.FieldMeta = case schema.fields(config_schema) {
+      [field, ..] -> field
+      _ -> panic as "expected exactly one field"
+    }
 
     field_meta.name |> should.equal("PORT")
     field_meta.optional |> should.equal(False)

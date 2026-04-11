@@ -1,19 +1,13 @@
 /// A small schema builder for environment-based config.
 ///
 /// It reuses `envie/decode` for parsing and validation and keeps the API explicit.
-
 import envie
 import envie/decode
 import envie/error
 import gleam/option.{type Option, None, Some}
 
 pub type FieldMeta {
-  FieldMeta(
-    name: String,
-    optional: Bool,
-    has_default: Bool,
-    secret: Bool,
-  )
+  FieldMeta(name: String, optional: Bool, has_default: Bool, secret: Bool)
 }
 
 pub type InspectField {
@@ -57,7 +51,14 @@ pub fn field(name: String, decoder: decode.Decoder(a)) -> Field(a) {
         Ok(value) ->
           case decoder.run(value) {
             Ok(_) ->
-              InspectField(name, Some(mask_value(value, False)), False, False, False, None)
+              InspectField(
+                name,
+                Some(mask_value(value, False)),
+                False,
+                False,
+                False,
+                None,
+              )
             Error(reason) ->
               InspectField(
                 name,
@@ -65,7 +66,11 @@ pub fn field(name: String, decoder: decode.Decoder(a)) -> Field(a) {
                 False,
                 False,
                 False,
-                Some(error.InvalidValue(name: name, value: value, reason: reason)),
+                Some(error.InvalidValue(
+                  name: name,
+                  value: value,
+                  reason: reason,
+                )),
               )
           }
         Error(_) -> InspectField(name, None, False, False, False, None)
@@ -76,7 +81,12 @@ pub fn field(name: String, decoder: decode.Decoder(a)) -> Field(a) {
 
 pub fn secret(field: Field(a)) -> Field(a) {
   Field(
-    FieldMeta(field.meta.name, field.meta.optional, field.meta.has_default, True),
+    FieldMeta(
+      field.meta.name,
+      field.meta.optional,
+      field.meta.has_default,
+      True,
+    ),
     field.run,
     fn() {
       let trace = field.trace()
@@ -148,11 +158,7 @@ pub fn optional(field: Field(a)) -> Field(Option(a)) {
 }
 
 pub fn build1(field: Field(a)) -> Schema(a) {
-  Schema(
-    [field.meta],
-    fn() { run_field(field) },
-    fn() { [trace_field(field)] },
-  )
+  Schema([field.meta], fn() { run_field(field) }, fn() { [trace_field(field)] })
 }
 
 pub fn load_field(field: Field(a)) -> Result(a, error.Error) {
@@ -176,9 +182,7 @@ pub fn build2(
         Error(err) -> Error(err)
       }
     },
-    fn() {
-      [trace_field(first), trace_field(second)]
-    },
+    fn() { [trace_field(first), trace_field(second)] },
   )
 }
 
@@ -204,9 +208,7 @@ pub fn build3(
         Error(err) -> Error(err)
       }
     },
-    fn() {
-      [trace_field(first), trace_field(second), trace_field(third)]
-    },
+    fn() { [trace_field(first), trace_field(second), trace_field(third)] },
   )
 }
 
@@ -247,7 +249,8 @@ fn decode_value(
 ) -> Result(a, error.Error) {
   case decoder.run(raw) {
     Ok(value) -> Ok(value)
-    Error(reason) -> Error(error.InvalidValue(name: name, value: raw, reason: reason))
+    Error(reason) ->
+      Error(error.InvalidValue(name: name, value: raw, reason: reason))
   }
 }
 
@@ -257,4 +260,3 @@ fn mask_value(value: String, secret: Bool) -> String {
     False -> value
   }
 }
-

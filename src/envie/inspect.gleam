@@ -1,9 +1,8 @@
 /// Schema-aware inspection utilities for `envie`.
 ///
 /// Opt-in inspection for schema loads.
-
 import envie/error
-import envie/schema as schema
+import envie/schema
 
 pub type InspectData {
   InspectData(fields: List(schema.InspectField))
@@ -16,7 +15,9 @@ pub fn snapshot(a: schema.Schema(b)) -> InspectData {
 }
 
 /// Load a schema and return both the parsed config and inspection data.
-pub fn load_with_trace(a: schema.Schema(b)) -> Result(#(b, InspectData), error.Error) {
+pub fn load_with_trace(
+  a: schema.Schema(b),
+) -> Result(#(b, InspectData), error.Error) {
   case schema.load(a) {
     Ok(value) -> Ok(#(value, InspectData(schema.inspect_fields(a))))
     Error(err) -> Error(err)

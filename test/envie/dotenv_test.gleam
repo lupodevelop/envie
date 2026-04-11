@@ -1,10 +1,10 @@
 import envie
+import envie/decode
 import envie/dotenv
 import envie/error
 import envie/schema
-import envie/decode
-import gleeunit/should
 import envie/testing
+import gleeunit/should
 
 pub fn parse_simple_dotenv_test() {
   let assert Ok(vars) = dotenv.parse("PORT=8080\nDEBUG=true")
@@ -12,7 +12,8 @@ pub fn parse_simple_dotenv_test() {
 }
 
 pub fn parse_quoted_value_test() {
-  let assert Ok(vars) = dotenv.parse("DB_PASSWORD='hunter2'\nAPI_KEY=\"sk-123\"")
+  let assert Ok(vars) =
+    dotenv.parse("DB_PASSWORD='hunter2'\nAPI_KEY=\"sk-123\"")
   vars |> should.equal([#("DB_PASSWORD", "hunter2"), #("API_KEY", "sk-123")])
 }
 
@@ -29,7 +30,8 @@ pub fn load_schema_override_test() {
 
 pub fn load_schema_optional_missing_test() {
   let source = dotenv.optional("test/fixtures/does_not_exist.env")
-  let schema = schema.build1(schema.default(schema.field("PORT", decode.int()), 3000))
+  let schema =
+    schema.build1(schema.default(schema.field("PORT", decode.int()), 3000))
 
   testing.isolated(fn() {
     let assert Ok(port) = dotenv.load_schema(source, schema)
