@@ -545,7 +545,7 @@ pub fn format_error_missing_test() {
 
 pub fn format_error_invalid_test() {
   let msg = envie.format_error(error.InvalidValue("PORT", "abc", "need int"))
-  msg |> should.equal("PORT: invalid value \"abc\" — need int")
+  msg |> should.equal("PORT: invalid value \"abc\": need int")
 }
 
 // ---------------------------------------------------------------------------
