@@ -40,9 +40,9 @@ pub fn format(error: Error) -> String {
         True -> string.slice(value, 0, 47) <> "..."
         False -> value
       }
-      name <> ": invalid value \"" <> short <> "\" — " <> reason
+      name <> ": invalid value \"" <> short <> "\": " <> reason
     }
-    DecodeError(name, details) -> name <> ": decode error — " <> details
+    DecodeError(name, details) -> name <> ": decode error: " <> details
   }
 }
 
