@@ -1,0 +1,44 @@
+# `.env` file loading
+
+Load `.env` files with comments, quoted values, and `export` prefixes.
+By default, existing environment values are preserved.
+Use `load_override` / `load_override_from` to overwrite.
+
+```gleam
+let assert Ok(Nil) = envie.load()
+let assert Ok(Nil) = envie.load_from("config/.env.local")
+let assert Ok(Nil) = envie.load_from_string("PORT=8080")
+
+let assert Ok(Nil) = envie.load_override()
+```
+
+Example `.env` file:
+
+```env
+# Application
+PORT=8080
+DEBUG=true
+
+# Secrets
+export API_KEY="sk-1234567890"
+DB_PASSWORD='hunter2'
+```
+
+## Multiple environments
+
+For more complex setups (multiple environments, overrides, deployments), load multiple `.env` files with explicit priority.
+
+```gleam
+import envie/dotenv
+
+let assert Ok(Nil) =
+  dotenv.load([
+    dotenv.override(".env"),
+    dotenv.optional(".env.local"),
+    dotenv.required(".env.production"),
+  ])
+```
+
+- `override` overwrites existing values
+- `optional` is ignored if missing
+- `required` fails if missing
