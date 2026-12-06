@@ -44,7 +44,7 @@
 envie works on Erlang and all major JavaScript runtimes.
 
 - **Erlang/OTP**: uses `os:getenv/1`, `os:putenv/2`, `os:unsetenv/1`.
-- **JavaScript (Node.js, Bun)**: uses `process.env` and `fs` module.
+- **JavaScript (Node.js, Bun)**: uses `process.env` and the `fs` module, loaded with `process.getBuiltinModule` (Node.js 20.16 or later).
 - **JavaScript (Deno)**: uses `Deno.env` and `Deno.readTextFileSync`.
 - **JavaScript (Browser)**: environment variables and `.env` loading are safely disabled (returning `Error`) without crashing your build or runtime.
 

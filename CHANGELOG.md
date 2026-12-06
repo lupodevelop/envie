@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **UTF-8 BOM in `.env`**: a leading byte order mark, common in files saved on Windows, is now ignored. Before, it became part of the first variable name. (Daniele)
 - **`dotenv` sources overwrote the environment**: `dotenv.optional` and `dotenv.required` now keep variables that were already set, as documented; only `dotenv.override` replaces them. This also applies to `load_schema` and `load_schema_from`, where a `.env` file used to win over the real environment. Between files, a later one still wins. (Daniele)
 - **Environment not restored after a panic**: `dotenv.load_schema` and `load_schema_from` now restore the environment even if decoding the schema panics. (Daniele)
+- **JavaScript: prototype names**: `get("toString")`, `get("__proto__")` and similar returned values from `Object.prototype` instead of `Error(Nil)`. (Daniele)
+- **Browser builds**: the JavaScript FFI no longer imports the Node builtin `module`, which made browser bundles fail. `.env` files are now read through `process.getBuiltinModule`, so Node.js 20.16 or later is needed to load them. (Daniele)
 
 ## [1.2.0] - 2026-04-27
 
