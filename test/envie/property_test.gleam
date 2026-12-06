@@ -18,6 +18,12 @@ fn nfc(value: String) -> String
 @external(javascript, "../envie_native_ffi.mjs", "leading_combining_mark_crashes")
 fn leading_combining_mark_crashes() -> Bool
 
+// Exceptions become an Error, so a failing input reaches `assert` and qcheck
+// shrinks and prints it instead of reporting an unexpected error.
+@external(erlang, "envie_ffi", "rescue")
+@external(javascript, "../envie_ffi.mjs", "rescue")
+fn rescue(f: fn() -> a) -> Result(a, String)
+
 /// Code points, not graphemes: on Erlang `string.replace` works on graphemes
 /// and would miss a quote that a combining mark joins.
 fn chars(s: String) -> List(String) {
@@ -134,19 +140,25 @@ pub fn export_prefix_does_not_change_the_result_test() {
 // value comes back canonically equivalent rather than byte for byte.
 pub fn set_then_get_round_trips_test() {
   use value <- qcheck.given(env_text())
-  envie.set("ENVIE_PROPERTY", value)
-  let result = envie.get("ENVIE_PROPERTY")
+  let outcome =
+    rescue(fn() {
+      envie.set("ENVIE_PROPERTY", value)
+      envie.get("ENVIE_PROPERTY") |> result.map(nfc)
+    })
   envie.unset("ENVIE_PROPERTY")
-  assert result.map(result, nfc) == Ok(nfc(value))
+  assert outcome == Ok(Ok(nfc(value)))
 }
 
 pub fn load_from_string_sets_what_parse_returns_test() {
   use value <- qcheck.given(env_text())
   let content = "ENVIE_PROPERTY=\"" <> escape_double_quoted(value) <> "\""
-  let assert Ok(Nil) = envie.load_from_string_override(content)
-  let result = envie.get("ENVIE_PROPERTY")
+  let outcome =
+    rescue(fn() {
+      let assert Ok(Nil) = envie.load_from_string_override(content)
+      envie.get("ENVIE_PROPERTY") |> result.map(nfc)
+    })
   envie.unset("ENVIE_PROPERTY")
-  assert result.map(result, nfc) == Ok(nfc(value))
+  assert outcome == Ok(Ok(nfc(value)))
 }
 
 // -- secrets ----------------------------------------------------------------
@@ -155,15 +167,19 @@ pub fn secret_value_never_appears_in_error_test() {
   // The trailing "!" keeps the value from decoding as an integer.
   let secret = env_text() |> qcheck.map(fn(s) { s <> "!" })
   use value <- qcheck.given(secret)
-  testing.with_env([#("ENVIE_SECRET", value)], fn() {
-    let assert Error(err) =
-      schema.field("ENVIE_SECRET", decode.int())
-      |> schema.secret
-      |> schema.load_field
-    let shown = error.format(err) <> string.inspect(err)
-    assert !string.contains(shown, value)
-    assert !string.contains(shown, nfc(value))
-  })
+  let outcome =
+    rescue(fn() {
+      testing.with_env([#("ENVIE_SECRET", value)], fn() {
+        let assert Error(err) =
+          schema.field("ENVIE_SECRET", decode.int())
+          |> schema.secret
+          |> schema.load_field
+        error.format(err) <> string.inspect(err)
+      })
+    })
+  let assert Ok(shown) = outcome as { "crashed: " <> string.inspect(outcome) }
+  assert !string.contains(shown, value)
+  assert !string.contains(shown, nfc(value))
 }
 
 // -- decoders ---------------------------------------------------------------
