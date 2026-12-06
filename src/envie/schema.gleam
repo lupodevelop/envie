@@ -5,6 +5,10 @@ import envie
 import envie/decode
 import envie/error
 import gleam/option.{type Option, None, Some}
+import gleam/result
+import gleam/string
+
+const mask = "********"
 
 pub type FieldMeta {
   FieldMeta(name: String, optional: Bool, has_default: Bool, secret: Bool)
@@ -79,6 +83,8 @@ pub fn field(name: String, decoder: decode.Decoder(a)) -> Field(a) {
   )
 }
 
+/// Mark a field as secret: its value is masked in inspection data and
+/// removed from `InvalidValue` errors, including the decoder's reason.
 pub fn secret(field: Field(a)) -> Field(a) {
   Field(
     FieldMeta(
@@ -87,19 +93,19 @@ pub fn secret(field: Field(a)) -> Field(a) {
       field.meta.has_default,
       True,
     ),
-    field.run,
+    fn() { field.run() |> result.map_error(redact) },
     fn() {
       let trace = field.trace()
       InspectField(
         trace.name,
         case trace.value {
-          Some(_) -> Some("********")
+          Some(_) -> Some(mask)
           None -> None
         },
         trace.used_default,
         trace.optional,
         True,
-        trace.error,
+        option.map(trace.error, redact),
       )
     },
   )
@@ -256,7 +262,24 @@ fn decode_value(
 
 fn mask_value(value: String, secret: Bool) -> String {
   case secret {
-    True -> "********"
+    True -> mask
     False -> value
+  }
+}
+
+/// Decoders often repeat the raw value in their reason, so it is masked there
+/// too. An empty value is left alone: there is nothing to hide and replacing
+/// "" would put the mask between every character.
+fn redact(err: error.Error) -> error.Error {
+  case err {
+    error.InvalidValue(name:, value: "", reason:) ->
+      error.InvalidValue(name:, value: mask, reason:)
+    error.InvalidValue(name:, value:, reason:) ->
+      error.InvalidValue(
+        name:,
+        value: mask,
+        reason: string.replace(reason, value, mask),
+      )
+    _ -> err
   }
 }

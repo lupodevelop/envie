@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Erlang: Unicode names and values**: `get`, `set`, `unset` and `all` now handle non-ASCII text. Before, a value such as `日本` crashed `get` and `all` with `badarg`, `café` came back as invalid UTF-8, and values written by `set` reached the OS double-encoded. (Daniele)
+- **Secret values leaked in errors**: a `schema.secret` field that failed to decode put its raw value in the `InvalidValue` error, both in the value and in the decoder's reason, so `format_error` and the inspect snapshot printed it. The value is now replaced with `********` in both places. (Daniele)
 
 ## [1.2.0] - 2026-04-27
 
