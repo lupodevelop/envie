@@ -164,11 +164,11 @@ pub fn optional(field: Field(a)) -> Field(Option(a)) {
 }
 
 pub fn build1(field: Field(a)) -> Schema(a) {
-  Schema([field.meta], fn() { run_field(field) }, fn() { [trace_field(field)] })
+  Schema([field.meta], field.run, fn() { [field.trace()] })
 }
 
 pub fn load_field(field: Field(a)) -> Result(a, error.Error) {
-  run_field(field)
+  field.run()
 }
 
 pub fn build2(
@@ -179,16 +179,11 @@ pub fn build2(
   Schema(
     [first.meta, second.meta],
     fn() {
-      case run_field(first) {
-        Ok(a) ->
-          case run_field(second) {
-            Ok(b) -> Ok(build(a, b))
-            Error(err) -> Error(err)
-          }
-        Error(err) -> Error(err)
-      }
+      use a <- result.try(first.run())
+      use b <- result.try(second.run())
+      Ok(build(a, b))
     },
-    fn() { [trace_field(first), trace_field(second)] },
+    fn() { [first.trace(), second.trace()] },
   )
 }
 
@@ -201,20 +196,12 @@ pub fn build3(
   Schema(
     [first.meta, second.meta, third.meta],
     fn() {
-      case run_field(first) {
-        Ok(a) ->
-          case run_field(second) {
-            Ok(b) ->
-              case run_field(third) {
-                Ok(c) -> Ok(build(a, b, c))
-                Error(err) -> Error(err)
-              }
-            Error(err) -> Error(err)
-          }
-        Error(err) -> Error(err)
-      }
+      use a <- result.try(first.run())
+      use b <- result.try(second.run())
+      use c <- result.try(third.run())
+      Ok(build(a, b, c))
     },
-    fn() { [trace_field(first), trace_field(second), trace_field(third)] },
+    fn() { [first.trace(), second.trace(), third.trace()] },
   )
 }
 
@@ -240,24 +227,15 @@ pub fn inspect_fields(schema: Schema(a)) -> List(InspectField) {
 
 // -- internal helpers -------------------------------------------------------
 
-fn run_field(field: Field(a)) -> Result(a, error.Error) {
-  field.run()
-}
-
-fn trace_field(field: Field(a)) -> InspectField {
-  field.trace()
-}
-
 fn decode_value(
   name: String,
   decoder: decode.Decoder(a),
   raw: String,
 ) -> Result(a, error.Error) {
-  case decoder.run(raw) {
-    Ok(value) -> Ok(value)
-    Error(reason) ->
-      Error(error.InvalidValue(name: name, value: raw, reason: reason))
-  }
+  decoder.run(raw)
+  |> result.map_error(fn(reason) {
+    error.InvalidValue(name: name, value: raw, reason: reason)
+  })
 }
 
 fn mask_value(value: String, secret: Bool) -> String {

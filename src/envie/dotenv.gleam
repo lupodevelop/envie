@@ -6,7 +6,6 @@ import envie/error
 import envie/parse
 import envie/schema
 import gleam/list
-import gleam/option.{type Option, None, Some}
 import gleam/result
 
 pub type DotenvSource {
@@ -46,10 +45,8 @@ pub type LoadSchemaError {
 }
 
 pub fn load(sources: List(DotenvSource)) -> Result(Nil, error.LoadError) {
-  case vars_from_sources(sources) {
-    Ok(vars) -> Ok(set_env(vars))
-    Error(err) -> Error(err)
-  }
+  use vars <- result.map(vars_from_sources(sources))
+  list.each(vars, fn(pair) { envie.set(pair.0, pair.1) })
 }
 
 pub fn load_schema(
@@ -63,14 +60,12 @@ pub fn load_schema_from(
   sources: List(DotenvSource),
   schema: schema.Schema(a),
 ) -> Result(a, LoadSchemaError) {
-  case vars_from_sources(sources) {
-    Ok(vars) ->
-      with_temp_env(vars, fn() {
-        schema.load(schema)
-        |> result.map_error(fn(err) { ConfigError(err) })
-      })
-    Error(err) -> Error(LoadError(err))
-  }
+  use vars <- result.try(
+    vars_from_sources(sources) |> result.map_error(LoadError),
+  )
+  envie.with_vars(vars, fn() {
+    schema.load(schema) |> result.map_error(ConfigError)
+  })
 }
 
 // -- internal helpers -------------------------------------------------------
@@ -79,13 +74,12 @@ fn vars_from_source(
   source: DotenvSource,
 ) -> Result(List(#(String, String)), error.LoadError) {
   case source {
-    Override(path) -> parse_file(path)
+    Override(path) | Required(path) -> parse_file(path)
     Optional(path) ->
       case parse_file(path) {
         Error(error.FileNotFound(_)) -> Ok([])
         other -> other
       }
-    Required(path) -> parse_file(path)
   }
 }
 
@@ -106,50 +100,3 @@ fn vars_from_sources(
   })
   |> result.map(list.flatten)
 }
-
-fn with_temp_env(
-  a: List(#(String, String)),
-  f: fn() -> Result(b, LoadSchemaError),
-) -> Result(b, LoadSchemaError) {
-  let original = save_env(a)
-  set_env(a)
-  let result = rescue(f)
-  restore_env(original)
-  case result {
-    Ok(value) -> value
-    Error(msg) -> panic as msg
-  }
-}
-
-fn save_env(vars: List(#(String, String))) -> List(#(String, Option(String))) {
-  vars
-  |> list.map(fn(pair) {
-    let #(name, _) = pair
-    let original = case envie.get(name) {
-      Ok(value) -> Some(value)
-      Error(_) -> None
-    }
-    #(name, original)
-  })
-}
-
-fn set_env(vars: List(#(String, String))) -> Nil {
-  list.each(vars, fn(pair) {
-    let #(name, value) = pair
-    envie.set(name, value)
-  })
-}
-
-fn restore_env(saved: List(#(String, Option(String)))) -> Nil {
-  list.each(saved, fn(pair) {
-    let #(name, maybe_value) = pair
-    case maybe_value {
-      Some(value) -> envie.set(name, value)
-      None -> envie.unset(name)
-    }
-  })
-}
-
-@external(erlang, "envie_ffi", "rescue")
-@external(javascript, "../envie_ffi.mjs", "rescue")
-fn rescue(f: fn() -> a) -> Result(a, String)
