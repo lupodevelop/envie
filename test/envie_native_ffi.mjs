@@ -16,6 +16,10 @@ export function leading_combining_mark_crashes() {
   return false;
 }
 
+export function supplementary_chars_rejected() {
+  return false;
+}
+
 export function nfc(value) {
   return value.normalize("NFC");
 }

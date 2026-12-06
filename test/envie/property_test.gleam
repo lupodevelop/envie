@@ -18,6 +18,10 @@ fn nfc(value: String) -> String
 @external(javascript, "../envie_native_ffi.mjs", "leading_combining_mark_crashes")
 fn leading_combining_mark_crashes() -> Bool
 
+@external(erlang, "envie_native_ffi", "supplementary_chars_rejected")
+@external(javascript, "../envie_native_ffi.mjs", "supplementary_chars_rejected")
+fn supplementary_chars_rejected() -> Bool
+
 // Exceptions become an Error, so a failing input reaches `assert` and qcheck
 // shrinks and prints it instead of reporting an unexpected error.
 @external(erlang, "envie_ffi", "rescue")
@@ -61,13 +65,27 @@ fn text() -> qcheck.Generator(String) {
   |> qcheck.map(without(_, ["\u{0}"]))
 }
 
-/// Text for env values. Where reading a value that starts with a combining
-/// mark aborts the VM (OTP on macOS), every value starts with "x" instead.
+/// Text for env values, within what the OS env accepts. Where reading a
+/// value that starts with a combining mark aborts the VM (OTP on macOS),
+/// every value starts with "x". Where os:putenv rejects characters above
+/// U+FFFF (OTP on Windows), they are left out.
 fn env_text() -> qcheck.Generator(String) {
-  case leading_combining_mark_crashes() {
-    True -> text() |> qcheck.map(fn(s) { "x" <> s })
-    False -> text()
-  }
+  text()
+  |> qcheck.map(fn(s) {
+    case leading_combining_mark_crashes() {
+      True -> "x" <> s
+      False -> s
+    }
+  })
+  |> qcheck.map(fn(s) {
+    case supplementary_chars_rejected() {
+      True ->
+        string.to_utf_codepoints(s)
+        |> list.filter(fn(cp) { string.utf_codepoint_to_int(cp) <= 0xFFFF })
+        |> string.from_utf_codepoints
+      False -> s
+    }
+  })
 }
 
 /// Text biased towards the characters the .env syntax gives a meaning to.
