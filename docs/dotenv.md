@@ -44,3 +44,5 @@ let assert Ok(Nil) =
 - `override` overwrites existing values
 - `optional` is ignored if missing
 - `required` fails if missing
+
+`optional` and `required` never replace a variable that was already set before loading, so the real environment wins over files. Between files, a later one wins over an earlier one.

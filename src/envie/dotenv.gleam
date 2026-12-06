@@ -99,31 +99,22 @@ fn vars_from_source(
   }
 }
 
+/// Collect the variables to set, in source order, so a later file wins over
+/// an earlier one. Only `Override` sources may replace a variable that was
+/// already in the environment before loading; this runs before anything is
+/// set, so `envie.get` sees that original environment.
 fn vars_from_sources(
   sources: List(DotenvSource),
 ) -> Result(List(#(String, String)), error.LoadError) {
-  case sources {
-    [] -> Ok([])
-    [source, ..rest] ->
-      case vars_from_source(source) {
-        Ok(vars) ->
-          case vars_from_sources(rest) {
-            Ok(next) -> Ok(append_vars(vars, next))
-            Error(err) -> Error(err)
-          }
-        Error(err) -> Error(err)
-      }
-  }
-}
-
-fn append_vars(
-  left: List(#(String, String)),
-  right: List(#(String, String)),
-) -> List(#(String, String)) {
-  case left {
-    [] -> right
-    [head, ..tail] -> [head, ..append_vars(tail, right)]
-  }
+  list.try_map(sources, fn(source) {
+    use vars <- result.map(vars_from_source(source))
+    case source {
+      Override(_) -> vars
+      Optional(_) | Required(_) ->
+        list.filter(vars, fn(pair) { result.is_error(envie.get(pair.0)) })
+    }
+  })
+  |> result.map(list.flatten)
 }
 
 fn with_temp_env(
@@ -132,9 +123,12 @@ fn with_temp_env(
 ) -> Result(b, LoadSchemaError) {
   let original = save_env(a)
   set_env(a)
-  let result = f()
+  let result = rescue(f)
   restore_env(original)
-  result
+  case result {
+    Ok(value) -> value
+    Error(msg) -> panic as msg
+  }
 }
 
 fn save_env(vars: List(#(String, String))) -> List(#(String, Option(String))) {
@@ -165,6 +159,10 @@ fn restore_env(saved: List(#(String, Option(String)))) -> Nil {
     }
   })
 }
+
+@external(erlang, "envie_ffi", "rescue")
+@external(javascript, "../envie_ffi.mjs", "rescue")
+fn rescue(f: fn() -> a) -> Result(a, String)
 
 @external(erlang, "envie_ffi", "read_file")
 @external(javascript, "../envie_ffi.mjs", "read_file")
