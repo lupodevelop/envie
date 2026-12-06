@@ -18,22 +18,20 @@ unset_env(Name) when is_binary(Name) ->
     os:unsetenv(unicode:characters_to_list(Name)),
     nil.
 
+%% Entries starting with "=" are skipped: Windows keeps the current directory
+%% of each drive in hidden entries such as "=C:=C:\", which are not variables.
 all_env() ->
-    Env = os:getenv(),
-    lists:foldl(
-        fun(Entry, Acc) ->
-            case string:split(Entry, "=", leading) of
-                [Key, Value] ->
-                    maps:put(unicode:characters_to_binary(Key), unicode:characters_to_binary(Value), Acc);
-                [Key] ->
-                    maps:put(unicode:characters_to_binary(Key), <<>>, Acc);
-                _ ->
-                    Acc
-            end
+    maps:from_list([split_entry(Entry) || [C | _] = Entry <- os:getenv(), C =/= $=]).
+
+%% Split NAME=VALUE at the first "=" code point. string:split works on
+%% grapheme clusters and misses an "=" joined by a combining mark.
+split_entry(Entry) ->
+    {Key, Value} =
+        case lists:splitwith(fun(C) -> C =/= $= end, Entry) of
+            {K, [$= | V]} -> {K, V};
+            {K, []} -> {K, []}
         end,
-        #{},
-        Env
-    ).
+    {unicode:characters_to_binary(Key), unicode:characters_to_binary(Value)}.
 
 %% Errors are envie:read_failure() values: not_found | {unreadable, Reason}.
 read_file(Path) when is_binary(Path) ->
