@@ -198,6 +198,13 @@ pub fn get_string_list_with_spaces_test() {
   r |> should.equal(["a", "b", "c"])
 }
 
+pub fn get_string_list_drops_empty_items_test() {
+  envie.set("LIST_EMPTY", "a,,b, ,")
+  let r = envie.get_string_list("LIST_EMPTY", separator: ",", default: [])
+  envie.unset("LIST_EMPTY")
+  r |> should.equal(["a", "b"])
+}
+
 pub fn get_string_list_default_test() {
   envie.get_string_list("MISSING_LIST_99", separator: ",", default: ["x"])
   |> should.equal(["x"])
@@ -540,6 +547,19 @@ pub fn load_from_missing_file_test() {
 // ---------------------------------------------------------------------------
 // Error formatting
 // ---------------------------------------------------------------------------
+
+// Distinct characters, so the shown prefix pins down where the cut is.
+const digits = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+pub fn format_error_truncates_to_first_47_characters_test() {
+  let value = string.slice(digits, 0, 51)
+  let shown = error.format(error.InvalidValue(name: "N", value:, reason: "r"))
+  #(
+    string.contains(shown, string.slice(value, 0, 47) <> "..."),
+    string.contains(shown, string.slice(value, 0, 48)),
+  )
+  |> should.equal(#(True, False))
+}
 
 pub fn format_error_keeps_value_up_to_50_characters_test() {
   let keep = string.repeat("x", 50)

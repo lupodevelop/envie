@@ -1,7 +1,7 @@
 """Mutation testing for the Gleam sources in src/.
 
-Applies one mutation at a time (comparison, boolean and arithmetic operator
-swaps, boolean flips), runs
+Applies one mutation at a time (operator swaps, boolean flips, integer
+constants off by one, removed negations and removed pipeline steps), runs
 `gleam test` and reports mutants the tests did not catch. Mutants that do not
 compile are skipped. Exits with 1 if any mutant survives.
 
@@ -29,6 +29,7 @@ MUTATIONS = [
     # ->, <-, negative numbers and hex digits out of the match.
     ("+", "-", r"(?<= )\+(?= )"),
     ("-", "+", r"(?<= )-(?= )"),
+    ("!", "", r"!(?!=)"),
     ("True", "False", r"\bTrue\b"),
     ("False", "True", r"\bFalse\b"),
 ]
@@ -71,15 +72,33 @@ def code_spans(line):
         yield start, len(code)
 
 
+# Decimal integers only: hex literals such as 0x41 are left alone.
+INTEGER = re.compile(r"(?<![\w.])\d[\d_]*(?![\w.])")
+
+
+def is_pipeline_step(line):
+    """A whole `|> f(...)` step on one line, with balanced parentheses."""
+    code = strip_comment(line).strip()
+    return code.startswith("|> ") and code.count("(") == code.count(")")
+
+
 def mutants(path):
     lines = path.read_text().splitlines(keepends=True)
     for n, line in enumerate(lines):
+        def replaced(a, b, new):
+            return "".join(lines[:n] + [line[:a] + new + line[b:]] + lines[n + 1:])
+
+        if is_pipeline_step(line):
+            yield n + 1, "remove " + line.strip(), "".join(lines[:n] + lines[n + 1:])
         for start, end in code_spans(line):
             for old, new, pattern in MUTATIONS:
                 for m in re.finditer(pattern, line[start:end]):
                     a, b = start + m.start(), start + m.end()
-                    mutated = lines[:n] + [line[:a] + new + line[b:]] + lines[n + 1:]
-                    yield n + 1, f"{old} -> {new}", "".join(mutated)
+                    yield n + 1, f"{old} -> {new or 'nothing'}", replaced(a, b, new)
+            for m in INTEGER.finditer(line[start:end]):
+                a, b = start + m.start(), start + m.end()
+                value = int(m.group().replace("_", ""))
+                yield n + 1, f"{m.group()} -> {value + 1}", replaced(a, b, str(value + 1))
 
 
 def run_tests(target):

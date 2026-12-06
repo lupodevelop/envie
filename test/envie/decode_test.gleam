@@ -1,4 +1,6 @@
 import envie/decode
+import gleam/list
+import gleam/result
 import gleeunit/should
 
 // ---------------------------------------------------------------------------
@@ -417,4 +419,11 @@ pub fn web_url_invalid_test() {
     _ -> False
   }
   |> should.be_true()
+}
+
+pub fn port_boundaries_test() {
+  let decoder = decode.port()
+  ["0", "1", "65535", "65536"]
+  |> list.map(fn(s) { decoder.run(s) |> result.is_ok })
+  |> should.equal([False, True, True, False])
 }

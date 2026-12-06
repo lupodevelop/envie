@@ -295,3 +295,14 @@ pub fn parse_error_keeps_line_up_to_40_characters_test() {
   #(string.contains(formatted, keep), string.contains(formatted, cut))
   |> should.equal(#(True, False))
 }
+
+pub fn parse_error_truncates_line_to_first_37_characters_test() {
+  let line = "0123456789abcdefghijklmnopqrstuvwxyzABCDE"
+  let assert Error(errors) = parse.parse_dotenv(line)
+  let shown = error.format_parse_errors(errors)
+  #(
+    string.contains(shown, string.slice(line, 0, 37) <> "..."),
+    string.contains(shown, string.slice(line, 0, 38)),
+  )
+  |> should.equal(#(True, False))
+}
