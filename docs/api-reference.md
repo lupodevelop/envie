@@ -45,6 +45,7 @@ envie works on Erlang and all major JavaScript runtimes.
 
 - **Erlang/OTP**: uses `os:getenv/1`, `os:putenv/2`, `os:unsetenv/1`.
 - **JavaScript (Node.js, Bun)**: uses `process.env` and the `fs` module, loaded with `process.getBuiltinModule` (Node.js 20.16 or later).
+- **Erlang/OTP on macOS**: values are returned in Unicode NFC, so `e` followed by U+0301 comes back as `é`. A value that starts with a combining mark aborts the Erlang VM when it is read; this is a bug in OTP itself, not in envie. Linux is not affected.
 - **JavaScript (Deno)**: uses `Deno.env` and `Deno.readTextFileSync`.
 - **JavaScript (Browser)**: environment variables and `.env` loading are safely disabled (returning `Error`) without crashing your build or runtime.
 

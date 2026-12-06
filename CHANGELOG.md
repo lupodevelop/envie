@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Browser builds**: the JavaScript FFI no longer imports the Node builtin `module`, which made browser bundles fail. `.env` files are now read through `process.getBuiltinModule`, so Node.js 20.16 or later is needed to load them. (Daniele)
 - **`.env` read errors**: a file that exists but cannot be read (a directory, no permission, invalid UTF-8) is now a `ReadError` with the reason, instead of `FileNotFound`. `dotenv.optional` still skips missing files but now reports unreadable ones. Before, invalid UTF-8 was accepted on Erlang as a corrupt string and replaced with `\u{FFFD}` on JavaScript. (Daniele)
 - **Combining marks in `.env` values**: the parser now reads values code point by code point. Before, a combining mark such as U+0301 right after a quote, backslash, `#` or space merged with it, so quotes and escapes were not recognised, inline comments were kept on Erlang only, and Erlang and JavaScript returned different values. (Daniele)
+- **Erlang: `all()` with combining marks**: a variable whose value starts with a combining mark such as U+0301 came back under the key `NAME=<value>` with an empty value. Hidden Windows entries such as `=C:` are no longer returned either. (Daniele)
 
 ## [1.2.0] - 2026-04-27
 
