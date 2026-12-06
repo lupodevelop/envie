@@ -41,6 +41,30 @@ fn do_all_js() -> List(#(String, String))
 @external(javascript, "./envie_ffi.mjs", "read_file")
 fn do_read_file(path: String) -> Result(String, ReadFailure)
 
+@external(erlang, "envie_ffi", "rescue")
+@external(javascript, "./envie_ffi.mjs", "rescue")
+fn rescue(f: fn() -> a) -> Result(a, String)
+
+/// Run `f` with `vars` set, then give each variable back its previous value,
+/// or unset it, even if `f` panics. Shared by `envie/testing` and
+/// `envie/dotenv`.
+@internal
+pub fn with_vars(vars: List(#(String, String)), f: fn() -> a) -> a {
+  let saved = list.map(vars, fn(pair) { #(pair.0, get(pair.0)) })
+  list.each(vars, fn(pair) { set(pair.0, pair.1) })
+  let result = rescue(f)
+  list.each(saved, fn(pair) {
+    case pair.1 {
+      Ok(value) -> set(pair.0, value)
+      Error(Nil) -> unset(pair.0)
+    }
+  })
+  case result {
+    Ok(value) -> value
+    Error(msg) -> panic as msg
+  }
+}
+
 /// Why the FFI could not read a file. Public only so the JavaScript FFI can
 /// build it.
 @internal
