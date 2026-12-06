@@ -1,9 +1,11 @@
 import envie
 import envie/decode
 import envie/error
+import envie/testing
 import gleam/dict
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import gleeunit
 import gleeunit/should
 
@@ -539,6 +541,16 @@ pub fn load_from_missing_file_test() {
 // Error formatting
 // ---------------------------------------------------------------------------
 
+pub fn format_error_keeps_value_up_to_50_characters_test() {
+  let keep = string.repeat("x", 50)
+  let cut = string.repeat("y", 51)
+  let format = fn(value) {
+    error.format(error.InvalidValue(name: "N", value:, reason: "r"))
+  }
+  #(string.contains(format(keep), keep), string.contains(format(cut), cut))
+  |> should.equal(#(True, False))
+}
+
 pub fn format_error_missing_test() {
   let msg = envie.format_error(error.Missing("API_KEY"))
   msg |> should.equal("API_KEY: missing required environment variable")
@@ -695,4 +707,14 @@ pub fn load_from_directory_is_read_error_test() {
 pub fn load_from_invalid_utf8_is_read_error_test() {
   let assert Error(error.ReadError(path: "test/fixtures/invalid_utf8.env", ..)) =
     envie.load_from("test/fixtures/invalid_utf8.env")
+}
+
+pub fn load_from_keeps_existing_and_override_replaces_test() {
+  let path = "test/fixtures/dotenv_basic.env"
+  testing.with_env([#("PORT", "8080")], fn() {
+    let assert Ok(Nil) = envie.load_from(path)
+    let kept = envie.get("PORT")
+    let assert Ok(Nil) = envie.load_override_from(path)
+    #(kept, envie.get("PORT")) |> should.equal(#(Ok("8080"), Ok("9090")))
+  })
 }

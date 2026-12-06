@@ -2,6 +2,7 @@ import envie/decode
 import envie/inspect
 import envie/schema
 import envie/testing
+import gleam/list
 import gleam/option.{None, Some}
 import gleeunit/should
 
@@ -89,5 +90,65 @@ pub fn schema_fields_metadata_test() {
     field_meta.name |> should.equal("PORT")
     field_meta.optional |> should.equal(False)
     field_meta.has_default |> should.equal(True)
+  })
+}
+
+pub fn field_metadata_flags_test() {
+  let plain = schema.field("A", decode.int())
+  schema.build3(
+    plain,
+    schema.secret(plain),
+    schema.optional(plain),
+    fn(_, _, _) { Nil },
+  )
+  |> schema.fields
+  |> should.equal([
+    schema.FieldMeta("A", optional: False, has_default: False, secret: False),
+    schema.FieldMeta("A", optional: False, has_default: False, secret: True),
+    schema.FieldMeta("A", optional: True, has_default: False, secret: False),
+  ])
+}
+
+// The decode error's reason comes from the decoder, so only its presence
+// is compared.
+fn trace_flags(field: schema.InspectField) {
+  #(
+    field.name,
+    field.value,
+    field.used_default,
+    field.optional,
+    field.secret,
+    option.is_some(field.error),
+  )
+}
+
+pub fn inspect_plain_fields_test() {
+  testing.with_env([#("VALID", "1"), #("INVALID", "x")], fn() {
+    let int = fn(name) { schema.field(name, decode.int()) }
+    schema.build3(
+      int("VALID"),
+      int("INVALID"),
+      schema.optional(int("INSPECT_MISSING")),
+      fn(_, _, _) { Nil },
+    )
+    |> inspect.snapshot
+    |> fn(data) { data.fields }
+    |> list.map(trace_flags)
+    |> should.equal([
+      #("VALID", Some("1"), False, False, False, False),
+      #("INVALID", Some("x"), False, False, False, True),
+      #("INSPECT_MISSING", None, False, True, False, False),
+    ])
+  })
+}
+
+pub fn inspect_missing_required_field_test() {
+  testing.isolated(fn() {
+    schema.field("INSPECT_MISSING", decode.int())
+    |> schema.build1
+    |> inspect.snapshot
+    |> fn(data) { data.fields }
+    |> list.map(trace_flags)
+    |> should.equal([#("INSPECT_MISSING", None, False, False, False, False)])
   })
 }
