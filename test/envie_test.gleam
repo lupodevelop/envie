@@ -2,6 +2,7 @@ import envie
 import envie/decode
 import envie/error
 import gleam/dict
+import gleam/list
 import gleam/option.{None, Some}
 import gleeunit
 import gleeunit/should
@@ -669,4 +670,17 @@ pub fn load_from_string_invalid_key_is_error_not_crash_test() {
   let assert Error(error.ParseError(_)) =
     envie.load_from_string("ENVIE_OK=1\nENVIE\u{0000}BAD=1")
   envie.get("ENVIE_OK") |> should.equal(Error(Nil))
+}
+
+pub fn get_ignores_object_prototype_names_test() {
+  ["toString", "constructor", "__proto__", "hasOwnProperty"]
+  |> list.map(envie.get)
+  |> should.equal([Error(Nil), Error(Nil), Error(Nil), Error(Nil)])
+}
+
+pub fn get_reads_real_variable_named_like_prototype_key_test() {
+  envie.set("toString", "set")
+  let result = envie.get("toString")
+  envie.unset("toString")
+  #(result, envie.get("toString")) |> should.equal(#(Ok("set"), Error(Nil)))
 }
