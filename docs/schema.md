@@ -35,6 +35,15 @@ This gives you:
 - typed parsing and validation
 - explicit defaults and optional values
 
+Mark sensitive fields with `schema.secret`. Their value is masked in inspection data and never appears in errors, so a failed load can be logged safely:
+
+```gleam
+schema.field("API_KEY", decode.non_empty_string())
+|> schema.secret
+```
+
+`schema.secret` only covers schema fields. Errors from `envie.require*` still include the raw value.
+
 ## Debugging configuration
 
 When configuration becomes non-trivial, it's often unclear:
