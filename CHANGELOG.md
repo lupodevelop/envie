@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Invalid `.env` variable names**: names with characters other than ASCII letters, digits, `_`, `.` and `-` are now a `ParseError` with the line number. Before, they were accepted, and names such as one containing NUL crashed the load on Erlang and Deno. (Daniele)
 - **Unclosed quotes in `.env`**: a value such as `KEY="abc` is now a `ParseError`. Before, it loaded silently with escapes left unprocessed, and a multi-line quoted value kept only its first line. (Daniele)
 - **UTF-8 BOM in `.env`**: a leading byte order mark, common in files saved on Windows, is now ignored. Before, it became part of the first variable name. (Daniele)
+- **`dotenv` sources overwrote the environment**: `dotenv.optional` and `dotenv.required` now keep variables that were already set, as documented; only `dotenv.override` replaces them. This also applies to `load_schema` and `load_schema_from`, where a `.env` file used to win over the real environment. Between files, a later one still wins. (Daniele)
+- **Environment not restored after a panic**: `dotenv.load_schema` and `load_schema_from` now restore the environment even if decoding the schema panics. (Daniele)
 
 ## [1.2.0] - 2026-04-27
 

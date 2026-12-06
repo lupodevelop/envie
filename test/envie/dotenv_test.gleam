@@ -4,6 +4,7 @@ import envie/dotenv
 import envie/error
 import envie/schema
 import envie/testing
+import gleam/list
 import gleeunit/should
 
 pub fn parse_simple_dotenv_test() {
@@ -75,5 +76,54 @@ pub fn load_schema_from_sources_override_test() {
   testing.with_env([#("PORT", "8080")], fn() {
     let assert Ok(port) = dotenv.load_schema_from(sources, schema)
     port |> should.equal(9091)
+  })
+}
+
+@external(erlang, "envie_ffi", "rescue")
+@external(javascript, "../envie_ffi.mjs", "rescue")
+fn rescue(f: fn() -> a) -> Result(a, String)
+
+const basic = "test/fixtures/dotenv_basic.env"
+
+const other = "test/fixtures/dotenv_override.env"
+
+pub fn optional_and_required_keep_existing_env_test() {
+  [dotenv.optional(basic), dotenv.required(basic)]
+  |> list.each(fn(source) {
+    testing.isolated(fn() {
+      envie.set("PORT", "8080")
+      let assert Ok(Nil) = dotenv.load([source])
+      #(envie.get("PORT"), envie.get("DEBUG"))
+      |> should.equal(#(Ok("8080"), Ok("true")))
+    })
+  })
+}
+
+pub fn later_file_wins_over_earlier_file_test() {
+  testing.isolated(fn() {
+    let assert Ok(Nil) =
+      dotenv.load([dotenv.required(basic), dotenv.optional(other)])
+    envie.get("PORT") |> should.equal(Ok("9091"))
+  })
+}
+
+pub fn load_schema_keeps_existing_env_test() {
+  let schema = schema.build1(schema.field("PORT", decode.int()))
+  testing.with_env([#("PORT", "8080")], fn() {
+    dotenv.load_schema(dotenv.required(basic), schema)
+    |> should.equal(Ok(8080))
+  })
+}
+
+pub fn load_schema_restores_env_after_panic_test() {
+  let schema =
+    schema.build1(schema.field(
+      "PORT",
+      decode.int() |> decode.map(fn(_) { panic }),
+    ))
+  testing.isolated(fn() {
+    let assert Error(_) =
+      rescue(fn() { dotenv.load_schema(dotenv.required(basic), schema) })
+    envie.get("PORT") |> should.equal(Error(Nil))
   })
 }
