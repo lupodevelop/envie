@@ -78,10 +78,19 @@ fn parse_assignment(
             content: line,
             reason: "Empty variable name",
           ))
-        _ -> {
-          let value = unquote(string.trim(raw_value))
-          Ok(Some(#(key, value)))
-        }
+        _ ->
+          case valid_key(key) {
+            False ->
+              Error(error.InvalidSyntax(
+                line: line_num,
+                content: line,
+                reason: "Invalid variable name: use letters, digits, _ . -",
+              ))
+            True -> {
+              let value = unquote(string.trim(raw_value))
+              Ok(Some(#(key, value)))
+            }
+          }
       }
     }
     Error(_) ->
@@ -91,6 +100,21 @@ fn parse_assignment(
         reason: "Expected KEY=value format",
       ))
   }
+}
+
+/// Same character set as the Node `dotenv` package. Anything else (spaces,
+/// NUL, `$`, non-ASCII) would be rejected or crash when set in the OS env.
+fn valid_key(key: String) -> Bool {
+  string.to_utf_codepoints(key)
+  |> list.all(fn(cp) {
+    case string.utf_codepoint_to_int(cp) {
+      c if c >= 0x41 && c <= 0x5A -> True
+      c if c >= 0x61 && c <= 0x7A -> True
+      c if c >= 0x30 && c <= 0x39 -> True
+      0x5F | 0x2E | 0x2D -> True
+      _ -> False
+    }
+  })
 }
 
 fn unquote(s: String) -> String {

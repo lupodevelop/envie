@@ -664,3 +664,9 @@ pub fn require_web_url_test() {
   }
   |> should.be_true()
 }
+
+pub fn load_from_string_invalid_key_is_error_not_crash_test() {
+  let assert Error(error.ParseError(_)) =
+    envie.load_from_string("ENVIE_OK=1\nENVIE\u{0000}BAD=1")
+  envie.get("ENVIE_OK") |> should.equal(Error(Nil))
+}
