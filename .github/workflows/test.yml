@@ -3,21 +3,74 @@ name: test
 on:
   push:
     branches:
-      - master
       - main
   pull_request:
 
+env:
+  GLEAM_VERSION: "1.19.2"
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  # Current OTP, the oldest maintained one, and Windows, where environment
+  # variables behave differently.
+  erlang:
+    name: erlang (OTP ${{ matrix.otp }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, otp: "29" }
+          - { os: ubuntu-latest, otp: "27" }
+          - { os: windows-latest, otp: "29" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
-          otp-version: "28"
-          gleam-version: "1.14.0"
-          rebar3-version: "3"
-          # elixir-version: "1"
-      - run: gleam deps download
+          otp-version: ${{ matrix.otp }}
+          gleam-version: ${{ env.GLEAM_VERSION }}
+      - if: matrix.os == 'ubuntu-latest' && matrix.otp == '29'
+        run: gleam format --check src test
       - run: gleam test
-      - run: gleam format --check src test
+
+  # Current Node.js LTS and the oldest supported one, Deno and Bun.
+  javascript:
+    name: ${{ matrix.runtime }} ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runtime: node, version: "26" }
+          - { runtime: node, version: "22" }
+          - { runtime: deno, version: v2.x }
+          - { runtime: bun, version: 1.x }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
+      - if: matrix.runtime == 'node'
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.version }}
+      - if: matrix.runtime == 'deno'
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ matrix.version }}
+      - if: matrix.runtime == 'bun'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ matrix.version }}
+      - run: gleam test --target javascript --runtime ${{ matrix.runtime }}
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
+      - run: gleam build --target javascript
+      - run: scripts/browser/check.sh

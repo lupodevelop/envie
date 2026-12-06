@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<body>
+<pre id="out">FAIL: module script did not run</pre>
+<script>
+  // A module that fails to import never runs, so report the load error here.
+  window.addEventListener("error", (e) => {
+    document.getElementById("out").textContent = "FAIL: " + e.message;
+  }, true);
+</script>
+<script type="module">
+  import * as envie from "./build/envie/envie.mjs";
+  import * as dotenv from "./build/envie/envie/dotenv.mjs";
+  import { toList } from "./build/envie/gleam.mjs";
+
+  // In a browser there is no environment and no file system: every call must
+  // return a Gleam Result instead of throwing.
+  const is = (result, variant, inner) =>
+    result.constructor.name === variant &&
+    (inner === undefined || result[0]?.constructor.name === inner);
+
+  const checks = {
+    "get": () => is(envie.get("PATH"), "Error"),
+    "set then get": () => (envie.set("X", "1"), is(envie.get("X"), "Error")),
+    "load_from": () => is(envie.load_from(".env"), "Error", "FileNotFound"),
+    "load_from_string": () => is(envie.load_from_string("A=1"), "Ok"),
+    "dotenv.load required": () =>
+      is(dotenv.load(toList([dotenv.required(".env")])), "Error", "FileNotFound"),
+  };
+
+  const failures = [];
+  for (const [name, check] of Object.entries(checks)) {
+    try {
+      if (!check()) failures.push(name + ": unexpected result");
+    } catch (e) {
+      failures.push(name + ": threw " + e);
+    }
+  }
+  document.getElementById("out").textContent =
+    failures.length ? "FAIL: " + failures.join("; ") : "PASS";
+</script>
+</body>
+</html>
