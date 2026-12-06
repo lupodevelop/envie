@@ -6,51 +6,109 @@ on:
       - main
   pull_request:
 
+env:
+  GLEAM_VERSION: "1.19.2"
+
 jobs:
-  erlang:
+  format:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
-          otp-version: "29"
-          gleam-version: "1.19.2"
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
       - run: gleam format --check src test
+
+  erlang:
+    name: erlang (OTP ${{ matrix.otp }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        # The Erlang/OTP releases that still get patches.
+        otp: ["27", "28", "29"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          gleam-version: ${{ env.GLEAM_VERSION }}
       - run: gleam test
 
   javascript:
+    name: ${{ matrix.runtime }} ${{ matrix.version }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        runtime: [node, deno, bun]
+        include:
+          - runtime: node
+            version: "26"
+          - runtime: deno
+            version: v2.x
+          - runtime: bun
+            version: 1.x
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
+      - if: matrix.runtime == 'node'
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.version }}
+      - if: matrix.runtime == 'deno'
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ matrix.version }}
+      - if: matrix.runtime == 'bun'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ matrix.version }}
+      - run: gleam test --target javascript --runtime ${{ matrix.runtime }}
+
+  # Older Node.js LTS lines that are still supported.
+  node-lts:
+    name: node ${{ matrix.version }} (ubuntu-latest)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        runtime: [node, deno, bun]
+        version: ["22", "24"]
     steps:
       - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
           otp-version: false
-          gleam-version: "1.19.2"
-      - if: matrix.runtime == 'node'
-        uses: actions/setup-node@v7
+          gleam-version: ${{ env.GLEAM_VERSION }}
+      - uses: actions/setup-node@v7
         with:
-          node-version: "26"
-      - if: matrix.runtime == 'deno'
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - if: matrix.runtime == 'bun'
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.x
-      - run: gleam test --target javascript --runtime ${{ matrix.runtime }}
+          node-version: ${{ matrix.version }}
+      - run: gleam test --target javascript --runtime node
 
   browser:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scripts/browser
     steps:
       - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
           otp-version: false
-          gleam-version: "1.19.2"
+          gleam-version: ${{ env.GLEAM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: scripts/browser/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: gleam build --target javascript
-      - run: scripts/browser/check.sh
+        working-directory: .
+      - run: npm run check
