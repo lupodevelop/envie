@@ -39,7 +39,25 @@ fn do_all_js() -> List(#(String, String))
 
 @external(erlang, "envie_ffi", "read_file")
 @external(javascript, "./envie_ffi.mjs", "read_file")
-fn do_read_file(path: String) -> Result(String, Nil)
+fn do_read_file(path: String) -> Result(String, ReadFailure)
+
+/// Why the FFI could not read a file. Public only so the JavaScript FFI can
+/// build it.
+@internal
+pub type ReadFailure {
+  NotFound
+  Unreadable(reason: String)
+}
+
+/// Read a `.env` file for the loaders in this package.
+@internal
+pub fn read_dotenv_file(path: String) -> Result(String, LoadError) {
+  case do_read_file(path) {
+    Ok(content) -> Ok(content)
+    Error(NotFound) -> Error(error.FileNotFound(path))
+    Error(Unreadable(reason)) -> Error(error.ReadError(path:, reason:))
+  }
+}
 
 // === Core API ==============================================================
 
@@ -278,10 +296,7 @@ pub fn load_from_string_override(content: String) -> Result(Nil, LoadError) {
 }
 
 fn do_load_from(path: String, overwrite: Bool) -> Result(Nil, LoadError) {
-  use content <- result.try(
-    do_read_file(path)
-    |> result.replace_error(error.FileNotFound(path)),
-  )
+  use content <- result.try(read_dotenv_file(path))
 
   do_load_from_string(content, overwrite)
 }

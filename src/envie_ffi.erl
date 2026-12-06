@@ -35,10 +35,18 @@ all_env() ->
         Env
     ).
 
+%% Errors are envie:read_failure() values: not_found | {unreadable, Reason}.
 read_file(Path) when is_binary(Path) ->
     case file:read_file(Path) of
-        {ok, Content} -> {ok, Content};
-        {error, _} -> {error, nil}
+        {ok, Content} ->
+            case unicode:characters_to_binary(Content) of
+                Utf8 when is_binary(Utf8) -> {ok, Utf8};
+                _ -> {error, {unreadable, <<"invalid UTF-8">>}}
+            end;
+        {error, enoent} -> {error, not_found};
+        {error, eisdir} -> {error, {unreadable, <<"is a directory">>}};
+        {error, eacces} -> {error, {unreadable, <<"permission denied">>}};
+        {error, Reason} -> {error, {unreadable, unicode:characters_to_binary(file:format_error(Reason))}}
     end.
 
 rescue(Fn) ->

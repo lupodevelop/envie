@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Environment not restored after a panic**: `dotenv.load_schema` and `load_schema_from` now restore the environment even if decoding the schema panics. (Daniele)
 - **JavaScript: prototype names**: `get("toString")`, `get("__proto__")` and similar returned values from `Object.prototype` instead of `Error(Nil)`. (Daniele)
 - **Browser builds**: the JavaScript FFI no longer imports the Node builtin `module`, which made browser bundles fail. `.env` files are now read through `process.getBuiltinModule`, so Node.js 20.16 or later is needed to load them. (Daniele)
+- **`.env` read errors**: a file that exists but cannot be read (a directory, no permission, invalid UTF-8) is now a `ReadError` with the reason, instead of `FileNotFound`. `dotenv.optional` still skips missing files but now reports unreadable ones. Before, invalid UTF-8 was accepted on Erlang as a corrupt string and replaced with `\u{FFFD}` on JavaScript. (Daniele)
 
 ## [1.2.0] - 2026-04-27
 

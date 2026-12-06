@@ -127,3 +127,13 @@ pub fn load_schema_restores_env_after_panic_test() {
     envie.get("PORT") |> should.equal(Error(Nil))
   })
 }
+
+pub fn optional_source_reports_unreadable_file_test() {
+  let assert Error(error.ReadError(path: "test/fixtures", ..)) =
+    dotenv.load([dotenv.optional("test/fixtures")])
+}
+
+pub fn required_source_reports_unreadable_file_test() {
+  let assert Error(error.ReadError(path: "test/fixtures", ..)) =
+    dotenv.load([dotenv.required("test/fixtures")])
+}
