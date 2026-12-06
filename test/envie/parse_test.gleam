@@ -241,3 +241,27 @@ pub fn parse_leading_bom_is_ignored_test() {
   parse.parse_dotenv("\u{FEFF}KEY=1\nOTHER=2")
   |> should.equal(Ok([#("KEY", "1"), #("OTHER", "2")]))
 }
+
+// ---------------------------------------------------------------------------
+// Combining marks: U+0301 joins the character before it into one grapheme
+// ---------------------------------------------------------------------------
+
+pub fn parse_combining_mark_after_opening_quote_test() {
+  parse.parse_dotenv("A=\"\u{301}x\"\nB='\u{301}x'")
+  |> should.equal(Ok([#("A", "\u{301}x"), #("B", "\u{301}x")]))
+}
+
+pub fn parse_combining_mark_after_escape_test() {
+  parse.parse_dotenv("A=\"a\\\\\u{301}\"\nB=\"a\\\"\u{301}b\"")
+  |> should.equal(Ok([#("A", "a\\\u{301}"), #("B", "a\"\u{301}b")]))
+}
+
+pub fn parse_combining_mark_after_comment_hash_test() {
+  parse.parse_dotenv("A=x #\u{301}comment")
+  |> should.equal(Ok([#("A", "x")]))
+}
+
+pub fn parse_combining_mark_after_whitespace_test() {
+  parse.parse_dotenv("A= \u{301}x\nB=\t\u{301}")
+  |> should.equal(Ok([#("A", "\u{301}x"), #("B", "\u{301}")]))
+}

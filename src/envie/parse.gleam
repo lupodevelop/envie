@@ -50,7 +50,7 @@ fn parse_line(
   line_num: Int,
   line: String,
 ) -> Result(Option(#(String, String)), error.ParseError) {
-  let trimmed = string.trim(line)
+  let trimmed = trim(line)
 
   case trimmed {
     "" -> Ok(None)
@@ -75,7 +75,7 @@ fn parse_assignment(
 
   case string.split_once(effective, "=") {
     Ok(#(raw_key, raw_value)) -> {
-      let key = string.trim(raw_key)
+      let key = trim(raw_key)
       case key {
         "" ->
           Error(error.InvalidSyntax(
@@ -92,7 +92,7 @@ fn parse_assignment(
                 reason: "Invalid variable name: use letters, digits, _ . -",
               ))
             True ->
-              case unquote(string.trim(raw_value)) {
+              case unquote(trim(raw_value)) {
                 Ok(value) -> Ok(Some(#(key, value)))
                 Error(Nil) ->
                   Error(error.InvalidSyntax(
@@ -128,8 +128,30 @@ fn valid_key(key: String) -> Bool {
   })
 }
 
+/// Split into single code points. Graphemes would merge a quote, backslash or
+/// `#` with a combining mark after it and hide it from the parser.
+fn chars(s: String) -> List(String) {
+  string.to_utf_codepoints(s)
+  |> list.map(fn(cp) { string.from_utf_codepoints([cp]) })
+}
+
+/// Trim whitespace code points from both ends. `string.trim` works on
+/// graphemes on Erlang, where a space joined by a combining mark is kept.
+fn trim(s: String) -> String {
+  chars(s)
+  |> list.drop_while(is_space)
+  |> list.reverse
+  |> list.drop_while(is_space)
+  |> list.reverse
+  |> string.concat
+}
+
+fn is_space(c: String) -> Bool {
+  string.trim(c) == ""
+}
+
 fn unquote(s: String) -> Result(String, Nil) {
-  case string.to_graphemes(s) {
+  case chars(s) {
     ["\"", ..rest] -> parse_quoted(rest, "\"", "", True)
     ["'", ..rest] -> parse_quoted(rest, "'", "", False)
     _ -> Ok(strip_inline_comment(s))
@@ -163,7 +185,7 @@ fn parse_quoted(
 /// Supported: `\\n` → newline, `\\t` → tab, `\\\\` → backslash,
 /// `\\"` → double-quote.  Unknown sequences are kept as-is.
 fn process_escapes(s: String) -> String {
-  do_process_escapes(string.to_graphemes(s), "")
+  do_process_escapes(chars(s), "")
 }
 
 fn do_process_escapes(chars: List(String), acc: String) -> String {
@@ -182,8 +204,13 @@ fn do_process_escapes(chars: List(String), acc: String) -> String {
 ///
 /// `8080 # default port` → `8080`
 fn strip_inline_comment(s: String) -> String {
-  case string.split_once(s, " #") {
-    Ok(#(before, _)) -> string.trim_end(before)
-    Error(_) -> s
+  do_strip_inline_comment(chars(s), "")
+}
+
+fn do_strip_inline_comment(chars: List(String), acc: String) -> String {
+  case chars {
+    [] -> acc
+    [" ", "#", ..] -> trim(acc)
+    [c, ..rest] -> do_strip_inline_comment(rest, acc <> c)
   }
 }
