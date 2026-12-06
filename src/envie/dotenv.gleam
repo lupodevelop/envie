@@ -36,14 +36,8 @@ pub fn parse(
 pub fn parse_file(
   path: String,
 ) -> Result(List(#(String, String)), error.LoadError) {
-  case do_read_file(path) {
-    Ok(content) ->
-      case parse.parse_dotenv(content) {
-        Ok(vars) -> Ok(vars)
-        Error(errors) -> Error(error.ParseError(errors))
-      }
-    Error(_) -> Error(error.FileNotFound(path))
-  }
+  use content <- result.try(envie.read_dotenv_file(path))
+  parse.parse_dotenv(content) |> result.map_error(error.ParseError)
 }
 
 pub type LoadSchemaError {
@@ -87,13 +81,9 @@ fn vars_from_source(
   case source {
     Override(path) -> parse_file(path)
     Optional(path) ->
-      case do_read_file(path) {
-        Ok(content) ->
-          case parse.parse_dotenv(content) {
-            Ok(vars) -> Ok(vars)
-            Error(errors) -> Error(error.ParseError(errors))
-          }
-        Error(_) -> Ok([])
+      case parse_file(path) {
+        Error(error.FileNotFound(_)) -> Ok([])
+        other -> other
       }
     Required(path) -> parse_file(path)
   }
@@ -163,7 +153,3 @@ fn restore_env(saved: List(#(String, Option(String)))) -> Nil {
 @external(erlang, "envie_ffi", "rescue")
 @external(javascript, "../envie_ffi.mjs", "rescue")
 fn rescue(f: fn() -> a) -> Result(a, String)
-
-@external(erlang, "envie_ffi", "read_file")
-@external(javascript, "../envie_ffi.mjs", "read_file")
-fn do_read_file(path: String) -> Result(String, Nil)

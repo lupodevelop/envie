@@ -684,3 +684,15 @@ pub fn get_reads_real_variable_named_like_prototype_key_test() {
   envie.unset("toString")
   #(result, envie.get("toString")) |> should.equal(#(Ok("set"), Error(Nil)))
 }
+
+pub fn load_from_directory_is_read_error_test() {
+  envie.load_from("test/fixtures")
+  |> should.equal(
+    Error(error.ReadError(path: "test/fixtures", reason: "is a directory")),
+  )
+}
+
+pub fn load_from_invalid_utf8_is_read_error_test() {
+  let assert Error(error.ReadError(path: "test/fixtures/invalid_utf8.env", ..)) =
+    envie.load_from("test/fixtures/invalid_utf8.env")
+}
