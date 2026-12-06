@@ -1,18 +1,21 @@
 -module(envie_ffi).
 -export([get_env/1, set_env/2, unset_env/1, all_env/0, read_file/1, rescue/1]).
 
+%% os:getenv/putenv work on lists of Unicode code points, while Gleam strings
+%% are UTF-8 binaries, so every name and value goes through the unicode module.
+
 get_env(Name) when is_binary(Name) ->
-    case os:getenv(binary_to_list(Name)) of
+    case os:getenv(unicode:characters_to_list(Name)) of
         false -> {error, nil};
-        Value -> {ok, list_to_binary(Value)}
+        Value -> {ok, unicode:characters_to_binary(Value)}
     end.
 
 set_env(Name, Value) when is_binary(Name), is_binary(Value) ->
-    os:putenv(binary_to_list(Name), binary_to_list(Value)),
+    os:putenv(unicode:characters_to_list(Name), unicode:characters_to_list(Value)),
     nil.
 
 unset_env(Name) when is_binary(Name) ->
-    os:unsetenv(binary_to_list(Name)),
+    os:unsetenv(unicode:characters_to_list(Name)),
     nil.
 
 all_env() ->
@@ -21,9 +24,9 @@ all_env() ->
         fun(Entry, Acc) ->
             case string:split(Entry, "=", leading) of
                 [Key, Value] ->
-                    maps:put(list_to_binary(Key), list_to_binary(Value), Acc);
+                    maps:put(unicode:characters_to_binary(Key), unicode:characters_to_binary(Value), Acc);
                 [Key] ->
-                    maps:put(list_to_binary(Key), <<>>, Acc);
+                    maps:put(unicode:characters_to_binary(Key), <<>>, Acc);
                 _ ->
                     Acc
             end
