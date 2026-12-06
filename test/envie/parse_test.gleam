@@ -1,6 +1,8 @@
 import envie/error
 import envie/parse
 import gleam/list
+import gleam/result
+import gleam/string
 import gleeunit/should
 
 // ---------------------------------------------------------------------------
@@ -264,4 +266,43 @@ pub fn parse_combining_mark_after_comment_hash_test() {
 pub fn parse_combining_mark_after_whitespace_test() {
   parse.parse_dotenv("A= \u{301}x\nB=\t\u{301}")
   |> should.equal(Ok([#("A", "\u{301}x"), #("B", "\u{301}")]))
+}
+
+pub fn parse_key_character_range_edges_test() {
+  ["A", "Z", "a", "z", "0", "9"]
+  |> list.map(fn(key) { parse.parse_dotenv(key <> "=1") })
+  |> should.equal([
+    Ok([#("A", "1")]),
+    Ok([#("Z", "1")]),
+    Ok([#("a", "1")]),
+    Ok([#("z", "1")]),
+    Ok([#("0", "1")]),
+    Ok([#("9", "1")]),
+  ])
+}
+
+pub fn parse_key_just_outside_ranges_test() {
+  ["@", "[", "`", "{", "/", ":"]
+  |> list.map(fn(key) { parse.parse_dotenv(key <> "=1") |> result.is_error })
+  |> should.equal([True, True, True, True, True, True])
+}
+
+pub fn parse_error_keeps_line_up_to_40_characters_test() {
+  let keep = string.repeat("x", 40)
+  let cut = string.repeat("y", 41)
+  let assert Error(errors) = parse.parse_dotenv(keep <> "\n" <> cut)
+  let formatted = error.format_parse_errors(errors)
+  #(string.contains(formatted, keep), string.contains(formatted, cut))
+  |> should.equal(#(True, False))
+}
+
+pub fn parse_error_truncates_line_to_first_37_characters_test() {
+  let line = "0123456789abcdefghijklmnopqrstuvwxyzABCDE"
+  let assert Error(errors) = parse.parse_dotenv(line)
+  let shown = error.format_parse_errors(errors)
+  #(
+    string.contains(shown, string.slice(line, 0, 37) <> "..."),
+    string.contains(shown, string.slice(line, 0, 38)),
+  )
+  |> should.equal(#(True, False))
 }

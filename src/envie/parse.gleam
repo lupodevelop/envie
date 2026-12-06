@@ -68,9 +68,9 @@ fn parse_assignment(
   line: String,
 ) -> Result(Option(#(String, String)), error.ParseError) {
   // Strip optional "export " prefix
-  let effective = case string.starts_with(line, "export ") {
-    True -> string.slice(line, 7, string.length(line) - 7)
-    False -> line
+  let effective = case line {
+    "export " <> rest -> rest
+    _ -> line
   }
 
   case string.split_once(effective, "=") {

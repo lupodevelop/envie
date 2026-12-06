@@ -74,3 +74,16 @@ jobs:
           gleam-version: ${{ env.GLEAM_VERSION }}
       - run: gleam build --target javascript
       - run: scripts/browser/check.sh
+
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: python3 scripts/mutation.py --target javascript
