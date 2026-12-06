@@ -213,3 +213,31 @@ pub fn parse_invalid_keys_report_their_lines_test() {
   })
   |> should.equal([2, 3, 4, 5, 6])
 }
+
+// ---------------------------------------------------------------------------
+// Unterminated quotes and BOM
+// ---------------------------------------------------------------------------
+
+fn error_lines(content: String) -> List(Int) {
+  let assert Error(errors) = parse.parse_dotenv(content)
+  list.map(errors, fn(e) {
+    let assert error.InvalidSyntax(line:, ..) = e
+    line
+  })
+}
+
+pub fn parse_unterminated_quotes_test() {
+  "OK=1\nA=\"abc\nB='abc\nC=\"\nD=\"abc\\\"\nE=\"\\"
+  |> error_lines
+  |> should.equal([2, 3, 4, 5, 6])
+}
+
+pub fn parse_closed_quotes_still_parse_test() {
+  parse.parse_dotenv("A=\"\"\nB=''\nC=\"a\\\"b\"")
+  |> should.equal(Ok([#("A", ""), #("B", ""), #("C", "a\"b")]))
+}
+
+pub fn parse_leading_bom_is_ignored_test() {
+  parse.parse_dotenv("\u{FEFF}KEY=1\nOTHER=2")
+  |> should.equal(Ok([#("KEY", "1"), #("OTHER", "2")]))
+}

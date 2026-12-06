@@ -3,6 +3,7 @@
 Load `.env` files with comments, quoted values, and `export` prefixes.
 By default, existing environment values are preserved.
 Variable names may use ASCII letters, digits, `_`, `.` and `-`; any other name is a parse error.
+A quoted value must close on the same line: multi-line values are not supported, and an unclosed quote is a parse error.
 Use `load_override` / `load_override_from` to overwrite.
 
 ```gleam
