@@ -10,9 +10,14 @@ import gleam/string
 ///
 /// Lines that are empty or start with `#` are silently skipped.
 /// Lines that do not contain an `=` produce a `ParseError`.
+/// A leading UTF-8 byte order mark is ignored.
 pub fn parse_dotenv(
   content: String,
 ) -> Result(List(#(String, String)), List(error.ParseError)) {
+  let content = case content {
+    "\u{FEFF}" <> rest -> rest
+    _ -> content
+  }
   content
   |> string.split("\n")
   |> list.index_map(fn(line, idx) { #(idx + 1, line) })
@@ -86,10 +91,16 @@ fn parse_assignment(
                 content: line,
                 reason: "Invalid variable name: use letters, digits, _ . -",
               ))
-            True -> {
-              let value = unquote(string.trim(raw_value))
-              Ok(Some(#(key, value)))
-            }
+            True ->
+              case unquote(string.trim(raw_value)) {
+                Ok(value) -> Ok(Some(#(key, value)))
+                Error(Nil) ->
+                  Error(error.InvalidSyntax(
+                    line: line_num,
+                    content: line,
+                    reason: "Unterminated quoted value",
+                  ))
+              }
           }
       }
     }
@@ -117,11 +128,11 @@ fn valid_key(key: String) -> Bool {
   })
 }
 
-fn unquote(s: String) -> String {
+fn unquote(s: String) -> Result(String, Nil) {
   case string.to_graphemes(s) {
     ["\"", ..rest] -> parse_quoted(rest, "\"", "", True)
     ["'", ..rest] -> parse_quoted(rest, "'", "", False)
-    _ -> strip_inline_comment(s)
+    _ -> Ok(strip_inline_comment(s))
   }
 }
 
@@ -130,13 +141,13 @@ fn parse_quoted(
   quote: String,
   acc: String,
   process: Bool,
-) -> String {
+) -> Result(String, Nil) {
   case chars {
-    [] -> acc
+    [] -> Error(Nil)
     [q, ..] if q == quote -> {
       case process {
-        True -> process_escapes(acc)
-        False -> acc
+        True -> Ok(process_escapes(acc))
+        False -> Ok(acc)
       }
     }
     ["\\", c, ..rest] if process -> {

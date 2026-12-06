@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Erlang: Unicode names and values**: `get`, `set`, `unset` and `all` now handle non-ASCII text. Before, a value such as `日本` crashed `get` and `all` with `badarg`, `café` came back as invalid UTF-8, and values written by `set` reached the OS double-encoded. (Daniele)
 - **Secret values leaked in errors**: a `schema.secret` field that failed to decode put its raw value in the `InvalidValue` error, both in the value and in the decoder's reason, so `format_error` and the inspect snapshot printed it. The value is now replaced with `********` in both places. (Daniele)
 - **Invalid `.env` variable names**: names with characters other than ASCII letters, digits, `_`, `.` and `-` are now a `ParseError` with the line number. Before, they were accepted, and names such as one containing NUL crashed the load on Erlang and Deno. (Daniele)
+- **Unclosed quotes in `.env`**: a value such as `KEY="abc` is now a `ParseError`. Before, it loaded silently with escapes left unprocessed, and a multi-line quoted value kept only its first line. (Daniele)
+- **UTF-8 BOM in `.env`**: a leading byte order mark, common in files saved on Windows, is now ignored. Before, it became part of the first variable name. (Daniele)
 
 ## [1.2.0] - 2026-04-27
 
