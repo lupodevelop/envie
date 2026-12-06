@@ -1,4 +1,6 @@
+import envie/error
 import envie/parse
+import gleam/list
 import gleeunit/should
 
 // ---------------------------------------------------------------------------
@@ -190,4 +192,24 @@ pub fn parse_single_quote_no_escape_test() {
   // Single-quoted values should NOT process escape sequences
   parse.parse_dotenv("KEY='no\\nescape'")
   |> should.equal(Ok([#("KEY", "no\\nescape")]))
+}
+
+// ---------------------------------------------------------------------------
+// Variable names
+// ---------------------------------------------------------------------------
+
+pub fn parse_key_allowed_characters_test() {
+  parse.parse_dotenv("app.db-host_2=x")
+  |> should.equal(Ok([#("app.db-host_2", "x")]))
+}
+
+pub fn parse_invalid_keys_report_their_lines_test() {
+  let assert Error(errors) =
+    parse.parse_dotenv("OK=1\nMY KEY=1\nA\u{0000}B=1\nCAFÉ=1\nA$B=1\nexport =1")
+  errors
+  |> list.map(fn(e) {
+    let assert error.InvalidSyntax(line:, ..) = e
+    line
+  })
+  |> should.equal([2, 3, 4, 5, 6])
 }
