@@ -23,4 +23,4 @@ pub fn isolated_test() {
 ```
 
 > [!WARNING]
-> **Test Concurrency**: Environment variables are global to the process. Since Gleam runs tests in parallel by default, multiple tests using `testing.*` concurrently may interfere with each other. Use `gleam test -- --seed 123` (or any seed) to run tests with a single worker if you encounter flaky tests.
+> **Test concurrency**: environment variables are global to the process. gleeunit runs tests one after another, so the `testing.*` helpers do not interfere with each other. With a test runner that runs tests concurrently, tests that change the same variables can see each other's values.
